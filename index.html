@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Contagem Regressiva para 2027 — Santa Lúcia</title>
+
+    <!-- Google Fonts com fallback rápido para Smart TVs -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-center: #0a1d37;
+            --bg-mid: #061326;
+            --bg-edge: #040d1b;
+            --gold-light: #f2dba0;
+            --gold-mid: #e5c784;
+            --gold-dark: #b9954c;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 45%, var(--bg-center) 0%, var(--bg-mid) 58%, var(--bg-edge) 100%);
+            color: var(--gold-mid);
+            font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+            user-select: none;
+        }
+
+        /* Céu estrelado estático em SVG (zero uso de CPU/GPU na contagem) */
+        #staticStars {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Respeita preferência de movimento reduzido */
+        @media (prefers-reduced-motion: reduce) {
+            #fireworksCanvas {
+                display: none !important;
+            }
+        }
+
+        /* Canvas de fogos ultra leve (escala 50% por CSS para TVs 4K) */
+        #fireworksCanvas {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        #fireworksCanvas.active {
+            display: block;
+        }
+
+        /* Moldura dupla dourada vetorial */
+        .frame-layer {
+            position: fixed;
+            inset: clamp(12px, 2vmin, 32px);
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .frame-outer {
+            position: absolute;
+            inset: 0;
+            border-top: 1.5px solid rgba(229, 199, 132, 0.72);
+            border-left: 1.5px solid rgba(229, 199, 132, 0.72);
+            border-right: 1.5px solid rgba(229, 199, 132, 0.72);
+        }
+
+        .frame-outer-bottom {
+            position: absolute;
+            bottom: 0;
+            left: clamp(72px, 9.5vw, 180px);
+            right: clamp(72px, 9.5vw, 180px);
+            height: 1.5px;
+            background: rgba(229, 199, 132, 0.72);
+        }
+
+        .frame-inner-top {
+            position: absolute;
+            top: clamp(7px, 0.9vmin, 14px);
+            left: clamp(7px, 0.9vmin, 14px);
+            right: clamp(7px, 0.9vmin, 14px);
+            height: 1px;
+            background: rgba(185, 149, 76, 0.45);
+        }
+
+        .frame-inner-left,
+        .frame-inner-right {
+            position: absolute;
+            top: clamp(7px, 0.9vmin, 14px);
+            bottom: clamp(72px, 9.5vmin, 160px);
+            width: 1px;
+            background: rgba(185, 149, 76, 0.45);
+        }
+
+        .frame-inner-left { left: clamp(7px, 0.9vmin, 14px); }
+        .frame-inner-right { right: clamp(7px, 0.9vmin, 14px); }
+
+        .frame-inner-bottom {
+            position: absolute;
+            bottom: clamp(7px, 0.9vmin, 14px);
+            left: clamp(86px, 11vw, 210px);
+            right: clamp(86px, 11vw, 210px);
+            height: 1px;
+            background: rgba(185, 149, 76, 0.45);
+        }
+
+        /* Ornamentos vetoriais nítidos em SVG */
+        .corner-ring {
+            position: absolute;
+            top: clamp(-36px, -3vmin, -14px);
+            left: clamp(-36px, -3vmin, -14px);
+            width: clamp(88px, 13vmin, 220px);
+            height: clamp(88px, 13vmin, 220px);
+            opacity: 0.55;
+        }
+
+        .firework-svg-left {
+            position: absolute;
+            top: clamp(18px, 4vmin, 70px);
+            left: clamp(14px, 3.5vmin, 68px);
+            width: clamp(80px, 14.5vmin, 260px);
+            height: clamp(80px, 14.5vmin, 260px);
+            opacity: 0.85;
+        }
+
+        .firework-svg-right {
+            position: absolute;
+            top: clamp(16px, 3.5vmin, 64px);
+            right: clamp(14px, 3.5vmin, 68px);
+            width: clamp(88px, 15.5vmin, 280px);
+            height: clamp(88px, 15.5vmin, 280px);
+            opacity: 0.88;
+        }
+
+        .firework-svg-mini {
+            position: absolute;
+            top: clamp(22px, 4vmin, 76px);
+            left: clamp(112px, 18.5vmin, 340px);
+            width: clamp(44px, 7vmin, 120px);
+            height: clamp(44px, 7vmin, 120px);
+            opacity: 0.7;
+        }
+
+        .moon-svg {
+            position: absolute;
+            top: clamp(18px, 4.5vmin, 74px);
+            right: clamp(102px, 21vmin, 370px);
+            width: clamp(46px, 8.2vmin, 148px);
+            height: clamp(46px, 8.2vmin, 148px);
+        }
+
+        .flutes-left,
+        .flutes-right {
+            position: absolute;
+            bottom: clamp(-4px, -0.4vmin, -1px);
+            width: clamp(66px, 11vmin, 180px);
+            height: clamp(66px, 11vmin, 180px);
+        }
+
+        .flutes-left { left: 0; }
+        .flutes-right { right: 0; transform: scaleX(-1); }
+
+        /* Palco central */
+        .stage {
+            position: relative;
+            z-index: 3;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 0 clamp(18px, 5vw, 80px);
+        }
+
+        .font-title {
+            font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+        }
+
+        /* Gradiente dourado metálico estático */
+        .gold-text {
+            background: linear-gradient(135deg, #f2dba0 0%, #e5c784 48%, #b9954c 78%, #f2dba0 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: #e5c784;
+        }
+
+        #mainTitle {
+            font-size: clamp(1.55rem, 4vw, 4.5rem);
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            line-height: 1.15;
+            max-width: 92vw;
+        }
+
+        /* Linha divisória dourada com estrela/losango */
+        .divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: clamp(170px, 30vw, 520px);
+            margin: clamp(12px, 2vmin, 26px) 0;
+        }
+
+        .divider-line-l {
+            flex: 1;
+            height: 1.5px;
+            background: linear-gradient(90deg, rgba(229, 199, 132, 0) 0%, rgba(229, 199, 132, 0.9) 100%);
+        }
+
+        .divider-line-r {
+            flex: 1;
+            height: 1.5px;
+            background: linear-gradient(90deg, rgba(229, 199, 132, 0.9) 0%, rgba(229, 199, 132, 0) 100%);
+        }
+
+        .divider-star {
+            width: clamp(14px, 2vmin, 26px);
+            height: clamp(14px, 2vmin, 26px);
+            margin: 0 clamp(10px, 1.4vw, 20px);
+            flex-shrink: 0;
+        }
+
+        #subTitle {
+            font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+            font-size: clamp(0.85rem, 1.45vw, 1.85rem);
+            font-weight: 400;
+            letter-spacing: 0.42em;
+            padding-left: 0.42em;
+            color: var(--gold-light);
+            margin-bottom: clamp(24px, 4.5vmin, 62px);
+        }
+
+        /* Contagem regressiva limpa: SEM caixas, SEM bordas, SEM fundos */
+        #countdownGrid {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            gap: clamp(8px, 2vw, 32px);
+            width: 100%;
+            max-width: clamp(320px, 90vw, 1520px);
+        }
+
+        .time-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: clamp(64px, 13vw, 230px);
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: clamp(4px, 1vmin, 14px) clamp(4px, 0.6vw, 12px);
+        }
+
+        .digit {
+            font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+            font-size: clamp(3rem, 7.2vw, 8rem);
+            font-weight: 500;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            color: var(--gold-light);
+        }
+
+        .sep {
+            font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+            font-size: clamp(2.2rem, 5.8vw, 7rem);
+            font-weight: 400;
+            line-height: 0.96;
+            color: rgba(229, 199, 132, 0.58);
+            padding-top: clamp(2px, 0.8vmin, 12px);
+            user-select: none;
+        }
+
+        .label {
+            font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+            font-size: clamp(0.6rem, 1.05vw, 1.25rem);
+            font-weight: 400;
+            letter-spacing: 0.28em;
+            padding-left: 0.28em;
+            margin-top: clamp(8px, 1.5vmin, 20px);
+            color: rgba(229, 199, 132, 0.88);
+        }
+
+        /* Tela de Celebração (Meia-Noite / Teste) */
+        #celebrationBox {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #celebrationBox.active {
+            display: flex;
+        }
+
+        #celebrationTitle {
+            font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+            font-size: clamp(2.1rem, 6.2vw, 7.2rem);
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            line-height: 1.1;
+        }
+
+        #celebrationSub {
+            font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+            font-size: clamp(0.85rem, 1.85vw, 2.2rem);
+            font-weight: 400;
+            letter-spacing: 0.26em;
+            padding-left: 0.26em;
+            color: var(--gold-light);
+            margin-top: clamp(14px, 2.4vmin, 32px);
+        }
+
+        /* Barra inferior discreta */
+        .controls {
+            position: fixed;
+            bottom: clamp(14px, 2.8vmin, 42px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            gap: clamp(8px, 1.2vw, 18px);
+        }
+
+        .ctrl-btn {
+            background: rgba(4, 13, 27, 0.9);
+            border: 1px solid rgba(229, 199, 132, 0.55);
+            color: var(--gold-light);
+            border-radius: 999px;
+            padding: clamp(7px, 1vmin, 14px) clamp(14px, 1.8vw, 26px);
+            font-family: 'Montserrat', system-ui, sans-serif;
+            font-size: clamp(0.62rem, 0.9vw, 1.05rem);
+            font-weight: 500;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .ctrl-btn:hover {
+            background: rgba(229, 199, 132, 0.18);
+        }
+
+        .ctrl-btn:active {
+            transform: scale(0.97);
+        }
+
+        .ctrl-btn svg {
+            width: clamp(12px, 1.3vw, 20px);
+            height: clamp(12px, 1.3vw, 20px);
+            flex-shrink: 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Celulares em pé */
+        @media (max-width: 560px) {
+            #countdownGrid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 18px 12px;
+                max-width: 340px;
+            }
+            .digit {
+                font-size: clamp(2.5rem, 11vw, 3.6rem);
+            }
+            .sep {
+                display: none;
+            }
+            .firework-svg-mini {
+                display: none;
+            }
+        }
+
+        /* TVs Full HD (1536px+) */
+        @media (min-width: 1536px) {
+            .frame-outer,
+            .frame-outer-bottom {
+                border-width: 2px;
+            }
+            .frame-outer-bottom {
+                height: 2px;
+            }
+            .divider-line-l,
+            .divider-line-r {
+                height: 2px;
+            }
+            #countdownGrid {
+                max-width: 1720px;
+                gap: 36px;
+            }
+            .digit {
+                font-size: clamp(8.2rem, 8.6vw, 10.8rem);
+            }
+            .sep {
+                font-size: clamp(6.2rem, 6.8vw, 8.2rem);
+            }
+            .label {
+                font-size: clamp(1.1rem, 1.15vw, 1.45rem);
+            }
+        }
+
+        /* TVs 4K (2560px+) */
+        @media (min-width: 2560px) {
+            #countdownGrid {
+                max-width: 2140px;
+                gap: 48px;
+            }
+            #mainTitle {
+                font-size: 5.8rem;
+            }
+            #subTitle {
+                font-size: 2.35rem;
+            }
+            .digit {
+                font-size: 11.4rem;
+            }
+            .sep {
+                font-size: 8.6rem;
+            }
+            .label {
+                font-size: 1.55rem;
+            }
+            #celebrationTitle {
+                font-size: 8.8rem;
+            }
+            #celebrationSub {
+                font-size: 2.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Símbolos SVG reutilizáveis (Taças de champanhe) -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="flutes-symbol" viewBox="0 0 120 120" fill="none">
+                <g transform="rotate(18 42 75)">
+                    <path d="M28 24 L46 24 L44 52 C43 60 31 60 30 52 Z" stroke="#e5c784" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                    <path d="M30.5 38 L43.5 38 L42.5 51 C41.5 57.5 32.5 57.5 31.5 51 Z" fill="#b9954c" opacity="0.85"/>
+                    <line x1="37" y1="59" x2="37" y2="92" stroke="#e5c784" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                    <ellipse cx="37" cy="93" rx="11" ry="2.5" stroke="#e5c784" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+                </g>
+                <g transform="rotate(-18 78 75)">
+                    <path d="M74 24 L92 24 L90 52 C89 60 77 60 76 52 Z" stroke="#e5c784" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                    <path d="M76.5 38 L89.5 38 L88.5 51 C87.5 57.5 78.5 57.5 77.5 51 Z" fill="#b9954c" opacity="0.85"/>
+                    <line x1="83" y1="59" x2="83" y2="92" stroke="#e5c784" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                    <ellipse cx="83" cy="93" rx="11" ry="2.5" stroke="#e5c784" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+                </g>
+                <circle cx="60" cy="20" r="2.1" fill="#f2dba0"/>
+                <circle cx="54" cy="14" r="1.4" fill="#e5c784"/>
+                <circle cx="66" cy="13" r="1.7" fill="#f2dba0"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <!-- Céu estrelado estático em SVG (zero CPU em Smart TVs fracas) -->
+    <svg id="staticStars" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g fill="#f2dba0">
+            <circle cx="140" cy="180" r="1.8" opacity="0.55"/>
+            <circle cx="235" cy="115" r="1.1" opacity="0.35"/>
+            <circle cx="320" cy="95" r="1.3" opacity="0.4"/>
+            <circle cx="425" cy="165" r="1.0" opacity="0.32"/>
+            <circle cx="510" cy="240" r="1.5" opacity="0.35"/>
+            <circle cx="620" cy="145" r="1.2" opacity="0.42"/>
+            <circle cx="760" cy="120" r="1.7" opacity="0.5"/>
+            <circle cx="845" cy="210" r="1.0" opacity="0.28"/>
+            <circle cx="960" cy="80" r="1.2" opacity="0.38"/>
+            <circle cx="1075" cy="135" r="1.1" opacity="0.34"/>
+            <circle cx="1180" cy="150" r="1.9" opacity="0.48"/>
+            <circle cx="1295" cy="105" r="1.2" opacity="0.36"/>
+            <circle cx="1420" cy="95" r="1.4" opacity="0.42"/>
+            <circle cx="1540" cy="165" r="1.1" opacity="0.35"/>
+            <circle cx="1690" cy="210" r="1.7" opacity="0.55"/>
+            <circle cx="1805" cy="130" r="1.2" opacity="0.4"/>
+            <circle cx="1820" cy="360" r="1.3" opacity="0.36"/>
+            <circle cx="1740" cy="435" r="1.0" opacity="0.28"/>
+            <circle cx="95" cy="480" r="1.4" opacity="0.35"/>
+            <circle cx="165" cy="380" r="1.1" opacity="0.3"/>
+            <circle cx="265" cy="420" r="0.9" opacity="0.25"/>
+            <circle cx="310" cy="540" r="1.2" opacity="0.3"/>
+            <circle cx="130" cy="640" r="1.3" opacity="0.38"/>
+            <circle cx="240" cy="760" r="1.8" opacity="0.5"/>
+            <circle cx="345" cy="855" r="1.1" opacity="0.32"/>
+            <circle cx="460" cy="920" r="1.3" opacity="0.38"/>
+            <circle cx="585" cy="830" r="1.0" opacity="0.28"/>
+            <circle cx="695" cy="960" r="1.2" opacity="0.34"/>
+            <circle cx="820" cy="980" r="1.6" opacity="0.4"/>
+            <circle cx="970" cy="915" r="1.1" opacity="0.3"/>
+            <circle cx="1140" cy="940" r="1.4" opacity="0.38"/>
+            <circle cx="1265" cy="995" r="1.1" opacity="0.32"/>
+            <circle cx="1385" cy="865" r="1.0" opacity="0.28"/>
+            <circle cx="1490" cy="880" r="1.8" opacity="0.46"/>
+            <circle cx="1615" cy="945" r="1.2" opacity="0.36"/>
+            <circle cx="1760" cy="790" r="1.5" opacity="0.45"/>
+            <circle cx="1835" cy="675" r="1.2" opacity="0.34"/>
+            <circle cx="1620" cy="540" r="1.2" opacity="0.32"/>
+            <circle cx="1510" cy="630" r="0.9" opacity="0.24"/>
+            <circle cx="660" cy="720" r="1.3" opacity="0.28"/>
+            <circle cx="1280" cy="700" r="1.4" opacity="0.3"/>
+            <circle cx="430" cy="310" r="1.1" opacity="0.28"/>
+            <circle cx="715" cy="275" r="0.9" opacity="0.25"/>
+            <circle cx="1030" cy="260" r="1.0" opacity="0.26"/>
+            <circle cx="1340" cy="295" r="1.1" opacity="0.28"/>
+            <circle cx="1575" cy="335" r="1.2" opacity="0.32"/>
+            <circle cx="520" cy="680" r="0.9" opacity="0.24"/>
+            <circle cx="885" cy="765" r="1.0" opacity="0.24"/>
+            <circle cx="1105" cy="790" r="1.1" opacity="0.26"/>
+            <circle cx="1430" cy="735" r="1.0" opacity="0.28"/>
+            <circle cx="85" cy="920" r="1.4" opacity="0.4"/>
+            <circle cx="1845" cy="910" r="1.3" opacity="0.38"/>
+            <circle cx="65" cy="255" r="1.1" opacity="0.32"/>
+            <circle cx="1860" cy="235" r="1.0" opacity="0.3"/>
+        </g>
+    </svg>
+
+    <!-- Canvas de fogos ultra leve -->
+    <canvas id="fireworksCanvas" aria-hidden="true"></canvas>
+
+    <!-- Moldura dupla dourada e ornamentos vetoriais -->
+    <div class="frame-layer" aria-hidden="true">
+        <div class="frame-outer"></div>
+        <div class="frame-outer-bottom"></div>
+        <div class="frame-inner-top"></div>
+        <div class="frame-inner-left"></div>
+        <div class="frame-inner-right"></div>
+        <div class="frame-inner-bottom"></div>
+
+        <!-- Anel decorativo superior esquerdo -->
+        <svg class="corner-ring" viewBox="0 0 120 120" fill="none">
+            <circle cx="48" cy="48" r="46" stroke="#e5c784" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        </svg>
+
+        <!-- Fogo line-art superior esquerdo -->
+        <svg class="firework-svg-left" viewBox="0 0 120 120" fill="none" stroke="#e5c784" stroke-linecap="round">
+            <g transform="translate(60,60)">
+                <line x1="0" y1="-10" x2="0" y2="-48" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+                <line x1="0" y1="10" x2="0" y2="48" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+                <line x1="-10" y1="0" x2="-48" y2="0" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+                <line x1="10" y1="0" x2="48" y2="0" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+                <line x1="-7" y1="-7" x2="-34" y2="-34" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+                <line x1="7" y1="-7" x2="34" y2="-34" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+                <line x1="-7" y1="7" x2="-34" y2="34" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+                <line x1="7" y1="7" x2="34" y2="34" stroke-width="1.1" vector-effect="non-scaling-stroke"/>
+                <line x1="-4" y1="-12" x2="-16" y2="-40" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="4" y1="-12" x2="16" y2="-40" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="12" y1="-4" x2="40" y2="-16" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="12" y1="4" x2="40" y2="16" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="4" y1="12" x2="16" y2="40" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="-4" y1="12" x2="-16" y2="40" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="-12" y1="4" x2="-40" y2="16" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+                <line x1="-12" y1="-4" x2="-40" y2="-16" stroke-width="0.8" opacity="0.75" vector-effect="non-scaling-stroke"/>
+            </g>
+        </svg>
+
+        <!-- Mini fogo auxiliar superior esquerdo -->
+        <svg class="firework-svg-mini" viewBox="0 0 80 80" fill="none" stroke="#e5c784" stroke-linecap="round">
+            <g transform="translate(40,40)">
+                <line x1="0" y1="-6" x2="0" y2="-28" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                <line x1="0" y1="6" x2="0" y2="28" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                <line x1="-6" y1="0" x2="-28" y2="0" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                <line x1="6" y1="0" x2="28" y2="0" stroke-width="1" vector-effect="non-scaling-stroke"/>
+                <line x1="-5" y1="-5" x2="-20" y2="-20" stroke-width="0.85" vector-effect="non-scaling-stroke"/>
+                <line x1="5" y1="-5" x2="20" y2="-20" stroke-width="0.85" vector-effect="non-scaling-stroke"/>
+                <line x1="-5" y1="5" x2="-20" y2="20" stroke-width="0.85" vector-effect="non-scaling-stroke"/>
+                <line x1="5" y1="5" x2="20" y2="20" stroke-width="0.85" vector-effect="non-scaling-stroke"/>
+            </g>
+        </svg>
+
+        <!-- Lua crescente dourada minimalista -->
+        <svg class="moon-svg" viewBox="0 0 100 100" fill="none">
+            <defs>
+                <linearGradient id="moonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f2dba0"/>
+                    <stop offset="55%" stop-color="#e5c784"/>
+                    <stop offset="100%" stop-color="#b9954c"/>
+                </linearGradient>
+            </defs>
+            <path d="M62 18 C36 22, 22 46, 32 70 C40 88, 64 94, 80 80 C62 88, 42 78, 38 58 C34 38, 46 22, 62 18 Z" fill="url(#moonGrad)"/>
+            <path d="M74 30 L75.6 34.2 L79.8 35.8 L75.6 37.4 L74 41.6 L72.4 37.4 L68.2 35.8 L72.4 34.2 Z" fill="#f2dba0"/>
+        </svg>
+
+        <!-- Fogo line-art superior direito -->
+        <svg class="firework-svg-right" viewBox="0 0 120 120" fill="none" stroke="#e5c784" stroke-linecap="round">
+            <g transform="translate(60,60)">
+                <line x1="0" y1="-10" x2="0" y2="-50" stroke-width="1.35" vector-effect="non-scaling-stroke"/>
+                <line x1="0" y1="10" x2="0" y2="50" stroke-width="1.35" vector-effect="non-scaling-stroke"/>
+                <line x1="-10" y1="0" x2="-50" y2="0" stroke-width="1.35" vector-effect="non-scaling-stroke"/>
+                <line x1="10" y1="0" x2="50" y2="0" stroke-width="1.35" vector-effect="non-scaling-stroke"/>
+                <line x1="-8" y1="-8" x2="-36" y2="-36" stroke-width="1.15" vector-effect="non-scaling-stroke"/>
+                <line x1="8" y1="-8" x2="36" y2="-36" stroke-width="1.15" vector-effect="non-scaling-stroke"/>
+                <line x1="-8" y1="8" x2="-36" y2="36" stroke-width="1.15" vector-effect="non-scaling-stroke"/>
+                <line x1="8" y1="8" x2="36" y2="36" stroke-width="1.15" vector-effect="non-scaling-stroke"/>
+                <line x1="-4" y1="-12" x2="-18" y2="-44" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="4" y1="-12" x2="18" y2="-44" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="12" y1="-4" x2="44" y2="-18" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="12" y1="4" x2="44" y2="18" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="4" y1="12" x2="18" y2="44" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="-4" y1="12" x2="-18" y2="44" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="-12" y1="4" x2="-44" y2="18" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <line x1="-12" y1="-4" x2="-44" y2="-18" stroke-width="0.8" opacity="0.8" vector-effect="non-scaling-stroke"/>
+                <circle cx="0" cy="-54" r="1.5" fill="#f2dba0" stroke="none"/>
+                <circle cx="54" cy="0" r="1.5" fill="#f2dba0" stroke="none"/>
+                <circle cx="0" cy="54" r="1.5" fill="#f2dba0" stroke="none"/>
+                <circle cx="-54" cy="0" r="1.5" fill="#f2dba0" stroke="none"/>
+            </g>
+        </svg>
+
+        <!-- Taças de champanhe reutilizando o símbolo SVG -->
+        <svg class="flutes-left" viewBox="0 0 120 120"><use href="#flutes-symbol"/></svg>
+        <svg class="flutes-right" viewBox="0 0 120 120"><use href="#flutes-symbol"/></svg>
+    </div>
+
+    <!-- Conteúdo Central -->
+    <main class="stage">
+        <h1 id="mainTitle" class="font-title gold-text">CONTAGEM REGRESSIVA PARA 2027</h1>
+
+        <div class="divider" aria-hidden="true">
+            <div class="divider-line-l"></div>
+            <svg class="divider-star" viewBox="0 0 24 24" fill="#f2dba0">
+                <path d="M12 1.5 L14.6 9.4 L22.5 12 L14.6 14.6 L12 22.5 L9.4 14.6 L1.5 12 L9.4 9.4 Z"/>
+            </svg>
+            <div class="divider-line-r"></div>
+        </div>
+
+        <p id="subTitle">SANTA LÚCIA</p>
+
+        <!-- Contagem regressiva sem bordas ou fundos -->
+        <section id="countdownGrid" aria-label="Contagem regressiva para 2027">
+            <div class="time-unit">
+                <span id="days" class="digit">00</span>
+                <span class="label">DIAS</span>
+            </div>
+            <span class="sep" aria-hidden="true">:</span>
+            <div class="time-unit">
+                <span id="hours" class="digit">00</span>
+                <span class="label">HORAS</span>
+            </div>
+            <span class="sep" aria-hidden="true">:</span>
+            <div class="time-unit">
+                <span id="minutes" class="digit">00</span>
+                <span class="label">MINUTOS</span>
+            </div>
+            <span class="sep" aria-hidden="true">:</span>
+            <div class="time-unit">
+                <span id="seconds" class="digit">00</span>
+                <span class="label">SEGUNDOS</span>
+            </div>
+        </section>
+
+        <!-- Mensagem de Celebração (Meia-Noite / Teste) -->
+        <section id="celebrationBox" aria-live="polite">
+            <h2 id="celebrationTitle" class="gold-text">FELIZ ANO NOVO!</h2>
+            <p id="celebrationSub">UM PRÓSPERO E ILUMINADO 2027</p>
+        </section>
+    </main>
+
+    <!-- Botão discreto na barra inferior -->
+    <div class="controls">
+        <button id="previewBtn" class="ctrl-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            <span id="previewBtnText">Testar Fogos</span>
+        </button>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Data alvo fixa no horário de Brasília / Maceió (-03:00)
+            const TARGET_TIME = new Date('2027-01-01T00:00:00-03:00').getTime();
+
+            const els = {
+                mainTitle: document.getElementById('mainTitle'),
+                countdownGrid: document.getElementById('countdownGrid'),
+                celebrationBox: document.getElementById('celebrationBox'),
+                days: document.getElementById('days'),
+                hours: document.getElementById('hours'),
+                minutes: document.getElementById('minutes'),
+                seconds: document.getElementById('seconds'),
+                previewBtn: document.getElementById('previewBtn'),
+                previewBtnText: document.getElementById('previewBtnText'),
+                canvas: document.getElementById('fireworksCanvas')
+            };
+
+            const ctx = els.canvas && els.canvas.getContext ? els.canvas.getContext('2d') : null;
+            const MAX_PARTICLES = 56;
+            const COLORS = ['#f2dba0', '#e5c784', '#b9954c', '#ffffff'];
+
+            let cw = 0;
+            let ch = 0;
+            let isCelebrating = false;
+            let isManualPreview = false;
+            let isLockedAtMidnight = false;
+            let timerId = null;
+            let rafId = null;
+            let lastTime = 0;
+            let launchTimer = 0;
+
+            const rockets = [];
+            const particles = [];
+            const prev = { d: '', h: '', m: '', s: '' };
+
+            function resizeCanvas() {
+                if (!els.canvas || !ctx) return;
+                // Resolução de 50% mantendo exatamente a proporção da tela (evita distorção)
+                cw = Math.max(160, Math.floor(window.innerWidth * 0.5));
+                ch = Math.max(90, Math.floor(window.innerHeight * 0.5));
+                els.canvas.width = cw;
+                els.canvas.height = ch;
+            }
+
+            function launchRocket() {
+                if (rockets.length >= 2 || cw <= 0 || ch <= 0) return;
+                rockets.push({
+                    x: cw * (0.16 + Math.random() * 0.68),
+                    y: ch + 4,
+                    targetY: ch * (0.16 + Math.random() * 0.32),
+                    vy: -(ch * 0.62 + Math.random() * 60),
+                    vx: (Math.random() - 0.5) * 20,
+                    color: COLORS[(Math.random() * COLORS.length) | 0]
+                });
+            }
+
+            function explode(x, y, color) {
+                const free = MAX_PARTICLES - particles.length;
+                if (free <= 0) return;
+                const count = Math.min(free, 18 + ((Math.random() * 10) | 0));
+                const baseSize = Math.min(cw, ch);
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+                    const speed = (baseSize * 0.18) + Math.random() * (baseSize * 0.24);
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1,
+                        decay: 0.62 + Math.random() * 0.42,
+                        s: Math.random() > 0.45 ? 2 : 3,
+                        color: Math.random() > 0.28 ? color : COLORS[(Math.random() * COLORS.length) | 0]
+                    });
+                }
+            }
+
+            function animateFireworks(now) {
+            if (!isCelebrating || document.hidden || !ctx) {
+                rafId = null;
+                return;
+            }
+
+            const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0.016;
+            lastTime = now;
+
+            ctx.clearRect(0, 0, cw, ch);
+
+            launchTimer += dt;
+            if (launchTimer >= 0.85) {
+                launchTimer = 0;
+                launchRocket();
+            }
+
+            // Foguetes subindo com cauda luminosa simples (fillRect)
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                const r = rockets[i];
+                r.x += r.vx * dt;
+                r.y += r.vy * dt;
+                r.vy *= Math.pow(0.88, dt);
+
+                ctx.fillStyle = r.color;
+                ctx.globalAlpha = 0.95;
+                ctx.fillRect(r.x - 1, r.y - 1, 2, 2);
+
+                ctx.globalAlpha = 0.4;
+                ctx.fillRect(r.x - 0.5, r.y + 2, 1, 10);
+
+                if (r.y <= r.targetY || r.vy > -25) {
+                    explode(r.x, r.y, r.color);
+                    rockets.splice(i, 1);
+                }
+            }
+
+            // Partículas em queda com arrasto leve e gravidade suave (explosão redonda)
+            const drag = Math.pow(0.45, dt);
+            const gravity = Math.min(cw, ch) * 0.1;
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.vx *= drag;
+                p.vy *= drag;
+                p.vy += gravity * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= p.decay * dt;
+
+                if (p.life <= 0 || p.y > ch + 6) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.s, p.s);
+            }
+
+            ctx.globalAlpha = 1;
+            rafId = requestAnimationFrame(animateFireworks);
+        }
+
+            function pad(n) {
+                return n < 10 ? '0' + n : String(n);
+            }
+
+            function setDigit(el, val, key) {
+                if (!el) return;
+                if (prev[key] !== val) {
+                    prev[key] = val;
+                    el.textContent = val;
+                }
+            }
+
+            function startCelebration(locked) {
+                isCelebrating = true;
+
+                if (locked) {
+                    isLockedAtMidnight = true;
+                    isManualPreview = false;
+                    if (timerId !== null) {
+                        clearInterval(timerId);
+                        timerId = null;
+                    }
+                    if (els.previewBtn) els.previewBtn.classList.add('hidden');
+                }
+
+                if (els.mainTitle) els.mainTitle.classList.add('hidden');
+                if (els.countdownGrid) els.countdownGrid.classList.add('hidden');
+                if (els.celebrationBox) els.celebrationBox.classList.add('active');
+
+                if (els.canvas && ctx) {
+                    els.canvas.classList.add('active');
+                    resizeCanvas();
+                    launchTimer = 0;
+                    launchRocket();
+                    if (!rafId && !document.hidden) {
+                        lastTime = performance.now();
+                        rafId = requestAnimationFrame(animateFireworks);
+                    }
+                }
+            }
+
+            function stopCelebration() {
+                if (isLockedAtMidnight) return;
+                isCelebrating = false;
+
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+
+                rockets.length = 0;
+                particles.length = 0;
+
+                if (ctx && els.canvas) {
+                    ctx.clearRect(0, 0, cw, ch);
+                    els.canvas.classList.remove('active');
+                }
+
+                if (els.celebrationBox) els.celebrationBox.classList.remove('active');
+                if (els.mainTitle) els.mainTitle.classList.remove('hidden');
+                if (els.countdownGrid) els.countdownGrid.classList.remove('hidden');
+            }
+
+            function updateCountdown() {
+                const now = Date.now();
+                if (now >= TARGET_TIME) {
+                    if (!isLockedAtMidnight) {
+                        startCelebration(true);
+                    }
+                    return;
+                }
+
+                if (isManualPreview) return;
+
+                const diff = TARGET_TIME - now;
+                const d = Math.floor(diff / 86400000);
+                const h = Math.floor((diff % 86400000) / 3600000);
+                const m = Math.floor((diff % 3600000) / 60000);
+                const s = Math.floor((diff % 60000) / 1000);
+
+                setDigit(els.days, pad(d), 'd');
+                setDigit(els.hours, pad(h), 'h');
+                setDigit(els.minutes, pad(m), 'm');
+                setDigit(els.seconds, pad(s), 's');
+            }
+
+            if (els.previewBtn) {
+                els.previewBtn.addEventListener('click', function () {
+                    if (isLockedAtMidnight) return;
+                    isManualPreview = !isManualPreview;
+                    if (isManualPreview) {
+                        if (els.previewBtnText) els.previewBtnText.textContent = 'Voltar';
+                        startCelebration(false);
+                    } else {
+                        if (els.previewBtnText) els.previewBtnText.textContent = 'Testar Fogos';
+                        stopCelebration();
+                        updateCountdown();
+                    }
+                });
+            }
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) {
+                    if (rafId) {
+                        cancelAnimationFrame(rafId);
+                        rafId = null;
+                    }
+                } else {
+                    updateCountdown();
+                    if (isCelebrating && !rafId && ctx) {
+                        lastTime = performance.now();
+                        rafId = requestAnimationFrame(animateFireworks);
+                    }
+                }
+            });
+
+            let resizeTimer = null;
+            window.addEventListener('resize', function () {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(function () {
+                    if (isCelebrating) resizeCanvas();
+                }, 150);
+            }, { passive: true });
+
+            function populateStars() {
+                const svg = document.getElementById('staticStars');
+                if (!svg) return;
+                const ns = 'http://www.w3.org/2000/svg';
+                const frag = document.createDocumentFragment();
+                const group = document.createElementNS(ns, 'g');
+                group.setAttribute('fill', '#f2dba0');
+
+                const totalDots = 165;
+                for (let i = 0; i < totalDots; i++) {
+                    const cx = Math.random() * 1920;
+                    const cy = Math.random() * 1080;
+                    const inCenter = cx > 540 && cx < 1380 && cy > 340 && cy < 740;
+                    if (inCenter && Math.random() > 0.25) continue;
+
+                    const c = document.createElementNS(ns, 'circle');
+                    const r = 0.65 + Math.random() * 1.45;
+                    const op = (0.18 + Math.random() * 0.62).toFixed(2);
+                    c.setAttribute('cx', cx.toFixed(1));
+                    c.setAttribute('cy', cy.toFixed(1));
+                    c.setAttribute('r', r.toFixed(2));
+                    c.setAttribute('opacity', op);
+                    frag.appendChild(c);
+                }
+
+                const totalSparkles = 18;
+                for (let i = 0; i < totalSparkles; i++) {
+                    const x = Math.random() * 1920;
+                    const y = Math.random() * 1080;
+                    if (x > 480 && x < 1440 && y > 300 && y < 780) continue;
+
+                    const s = 4 + Math.random() * 5;
+                    const inner = s * 0.24;
+                    const p = document.createElementNS(ns, 'path');
+                    p.setAttribute(
+                        'd',
+                        `M${x} ${y - s} L${x + inner} ${y - inner} L${x + s} ${y} L${x + inner} ${y + inner} L${x} ${y + s} L${x - inner} ${y + inner} L${x - s} ${y} L${x - inner} ${y - inner} Z`
+                    );
+                    p.setAttribute('opacity', (0.38 + Math.random() * 0.45).toFixed(2));
+                    frag.appendChild(p);
+                }
+
+                group.appendChild(frag);
+                svg.appendChild(group);
+            }
+
+            populateStars();
+            updateCountdown();
+            if (!isLockedAtMidnight) {
+                timerId = setInterval(updateCountdown, 250);
+            }
+        })();
+    </script>
+</body>
+</html>
