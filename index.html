@@ -12,10 +12,10 @@
 
     <style>
         :root {
-            /* Céu noturno mais roxo/violeta profundo */
-            --sky-top: #120726;
-            --sky-mid: #27124f;
-            --sky-horizon: #4a1e6e;
+            /* Céu noturno em azul profundo um pouco mais claro */
+            --sky-top: #040c21;
+            --sky-mid: #0a1d42;
+            --sky-horizon: #13366e;
             /* Paleta pérola e dourado champanhe suave e refinado */
             --pearl: #f4f1ea;
             --champagne: #dcc89e;
@@ -45,9 +45,9 @@
             height: 100%;
             overflow: hidden;
             /* Fallbacks universais para Smart TVs antigas */
-            background-color: #311761;
-            background-image: -webkit-linear-gradient(top, #1a0b36 0%, #311761 58%, #582582 100%);
-            background-image: linear-gradient(180deg, #1a0b36 0%, #311761 58%, #582582 100%);
+            background-color: #0a1d42;
+            background-image: -webkit-linear-gradient(top, #040c21 0%, #0a1d42 58%, #13366e 100%);
+            background-image: linear-gradient(180deg, #040c21 0%, #0a1d42 58%, #13366e 100%);
             color: var(--pearl);
             font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
@@ -411,8 +411,8 @@
 
             // Paleta de fogos mais saturada e vibrante
             const COLORS = ['#ffd166', '#fff8e7', '#ff6b9d', '#4cc9f0', '#b56bff', '#ffe082'];
-            const MAX_ROCKETS = 14;
-            const MAX_PARTICLES = 480;
+            const MAX_ROCKETS = 22;
+            const MAX_PARTICLES = 760;
 
             const $ = id => document.getElementById(id);
             const els = {
@@ -443,7 +443,7 @@
 
             // Object pools para zero alocação de memória durante o loop de animação
             const rockets = Array.from({ length: MAX_ROCKETS }, () => ({
-                active: false, x: 0, y: 0, targetY: 0, vx: 0, vy: 0, color: '#ebd29b'
+                active: false, x: 0, y: 0, targetX: 0, targetY: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: '#ebd29b'
             }));
             const particles = Array.from({ length: MAX_PARTICLES }, () => ({
                 active: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, life: 0, decay: 0, s: 5, color: '#ebd29b'
@@ -463,11 +463,11 @@
                 sCanvas.width = w;
                 sCanvas.height = h;
 
-                // Degradê roxo pintado diretamente no canvas (ignora limitações de CSS da TV)
+                // Degradê azul pintado diretamente no canvas (ignora limitações de CSS da TV)
                 const skyGrad = sCtx.createLinearGradient(0, 0, 0, h);
-                skyGrad.addColorStop(0, '#1a0b36');
-                skyGrad.addColorStop(0.58, '#311761');
-                skyGrad.addColorStop(1, '#582582');
+                skyGrad.addColorStop(0, '#040c21');
+                skyGrad.addColorStop(0.58, '#0a1d42');
+                skyGrad.addColorStop(1, '#13366e');
                 sCtx.fillStyle = skyGrad;
                 sCtx.fillRect(0, 0, w, h);
 
@@ -528,13 +528,25 @@
                 const r = rockets.find(item => !item.active);
                 if (!r || cw <= 0 || ch <= 0) return;
 
+                // Escolhe um ponto de explosão aleatório da metade da tela para cima
+                const targetX = cw * (0.06 + Math.random() * 0.88);
+                const targetY = ch * (0.08 + Math.random() * 0.42);
+
+                // Todos os fogos saem da parte de baixo, porém mais no meio, abrindo para explodir em direções aleatórias
+                const startX = cw * (0.35 + Math.random() * 0.3);
+                const startY = ch + 16;
+
+                // Calcula velocidade mais lenta para subir suavemente até o alvo escolhido
+                const flightTime = 1.15 + Math.random() * 0.7;
                 r.active = true;
-                r.x = cw * (0.16 + Math.random() * 0.68);
-                r.y = ch + 16;
-                // Explode mais alto e mais próximo da câmera
-                r.targetY = ch * (0.16 + Math.random() * 0.32);
-                r.vy = -(ch * 0.72 + Math.random() * (ch * 0.14));
-                r.vx = (Math.random() - 0.5) * 48;
+                r.x = startX;
+                r.y = startY;
+                r.targetX = targetX;
+                r.targetY = targetY;
+                r.vx = (targetX - startX) / flightTime;
+                r.vy = (targetY - startY) / flightTime;
+                r.life = 0;
+                r.maxLife = flightTime;
                 r.color = COLORS[(Math.random() * COLORS.length) | 0];
             }
 
@@ -578,34 +590,37 @@
                 ctx.clearRect(0, 0, cw, ch);
 
                 launchTimer += dt;
-                if (launchTimer >= 0.26) {
+                if (launchTimer >= 0.18) {
                     launchTimer = 0;
                     launchRocket();
+                    launchRocket();
                     if (Math.random() > 0.35) launchRocket();
-                    if (Math.random() > 0.72) launchRocket();
+                    if (Math.random() > 0.65) launchRocket();
                 }
 
-                // Foguetes com cauda luminosa longa e visível (sem shadowBlur pesado)
-                const trailLen = Math.max(32, Math.min(68, ch * 0.06));
-                const dragRocket = Math.pow(0.92, dt);
-
+                // Foguetes em direções aleatórias com cauda alinhada ao movimento
                 for (let i = 0; i < MAX_ROCKETS; i++) {
                     const r = rockets[i];
                     if (!r.active) continue;
 
+                    r.life += dt;
+                    const px = r.x;
+                    const py = r.y;
                     r.x += r.vx * dt;
                     r.y += r.vy * dt;
-                    r.vy *= dragRocket;
+
+                    const dx = r.x - px;
+                    const dy = r.y - py;
 
                     ctx.fillStyle = r.color;
                     ctx.globalAlpha = 0.96;
                     ctx.fillRect(r.x - 2.5, r.y - 2.5, 5, 5);
                     ctx.globalAlpha = 0.45;
-                    ctx.fillRect(r.x - 1.5, r.y + 3, 3, trailLen * 0.5);
-                    ctx.globalAlpha = 0.18;
-                    ctx.fillRect(r.x - 1, r.y + 3 + trailLen * 0.5, 2, trailLen * 0.5);
+                    ctx.fillRect(r.x - dx * 2 - 1.5, r.y - dy * 2 - 1.5, 3, 3);
+                    ctx.globalAlpha = 0.22;
+                    ctx.fillRect(r.x - dx * 4 - 1, r.y - dy * 4 - 1, 2, 2);
 
-                    if (r.y <= r.targetY || r.vy > -35) {
+                    if (r.life >= r.maxLife) {
                         explode(r.x, r.y, r.color);
                         r.active = false;
                     }
