@@ -599,29 +599,24 @@
                     if (!r.active) continue;
 
                     r.life += dt;
-                    const px = r.x;
-                    const py = r.y;
                     r.x += r.vx * dt;
                     r.y += r.vy * dt;
 
-                    const dx = r.x - px;
-                    const dy = r.y - py;
+                    // Comprimento fixo para que todas as pílulas tenham o mesmo tamanho
+                    const dist = Math.hypot(r.vx, r.vy) || 1;
+                    const pillLen = 10;
+                    const ux = r.vx / dist;
+                    const uy = r.vy / dist;
 
-                    // Rastro mínimo, contínuo e leve (apenas 1 linha fina atrás do foguete)
+                    // Foguete em formato de pílula de tamanho fixo alinhado à direção do voo
                     ctx.strokeStyle = r.color;
-                    ctx.lineWidth = 2.2;
-                    ctx.globalAlpha = 0.45;
-                    ctx.beginPath();
-                    ctx.moveTo(r.x - dx * 6, r.y - dy * 6);
-                    ctx.lineTo(r.x, r.y);
-                    ctx.stroke();
-
-                    // Ponta luminosa do foguete na cor da explosão
-                    ctx.fillStyle = r.color;
+                    ctx.lineWidth = 6;
+                    ctx.lineCap = 'round';
                     ctx.globalAlpha = 0.95;
                     ctx.beginPath();
-                    ctx.arc(r.x, r.y, 3.6, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.moveTo(r.x - ux * pillLen, r.y - uy * pillLen);
+                    ctx.lineTo(r.x, r.y);
+                    ctx.stroke();
 
                     if (r.life >= r.maxLife) {
                         explode(r.x, r.y, r.color);
