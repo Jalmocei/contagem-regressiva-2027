@@ -569,7 +569,7 @@
                     p.vx = Math.cos(angle) * speed;
                     p.vy = Math.sin(angle) * speed;
                     p.life = 1;
-                    p.decay = 0.085 + Math.random() * 0.065;
+                    p.decay = 0.22 + Math.random() * 0.12;
                     p.s = Math.random() > 0.35 ? particleBase : particleBase + 3.2;
                     p.color = Math.random() > 0.22 ? color : '#fff6df';
                     spawned++;
@@ -607,27 +607,20 @@
                     const dx = r.x - px;
                     const dy = r.y - py;
 
-                    // Corpo e cauda alongada para parecer um foguete real subindo
+                    // Rastro mínimo, contínuo e leve (apenas 1 linha fina atrás do foguete)
                     ctx.strokeStyle = r.color;
-                    ctx.lineCap = 'round';
-                    ctx.lineWidth = 2.6;
-                    ctx.globalAlpha = 0.55;
-                    ctx.beginPath();
-                    ctx.moveTo(r.x, r.y);
-                    ctx.lineTo(r.x - dx * 6.5, r.y - dy * 6.5);
-                    ctx.stroke();
-
-                    ctx.fillStyle = r.color;
+                    ctx.lineWidth = 2.2;
                     ctx.globalAlpha = 0.45;
                     ctx.beginPath();
-                    ctx.arc(r.x - dx * 4, r.y - dy * 4, 2.8, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.moveTo(r.x - dx * 6, r.y - dy * 6);
+                    ctx.lineTo(r.x, r.y);
+                    ctx.stroke();
 
                     // Ponta luminosa do foguete na cor da explosão
                     ctx.fillStyle = r.color;
-                    ctx.globalAlpha = 0.98;
+                    ctx.globalAlpha = 0.95;
                     ctx.beginPath();
-                    ctx.arc(r.x, r.y, 4.2, 0, Math.PI * 2);
+                    ctx.arc(r.x, r.y, 3.6, 0, Math.PI * 2);
                     ctx.fill();
 
                     if (r.life >= r.maxLife) {
